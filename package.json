@@ -1,0 +1,16 @@
+{
+  "name": "tunnel-weekly-web",
+  "version": "1.0.0",
+  "description": "Pure client-side mobile web app for generating weekly tunneling reports from daily Word reports (zero server upload, 100% browser-local processing).",
+  "private": false,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
