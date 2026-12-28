@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e3a5f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>掘进周报生成工具</title>
+  <style>/*__INLINE_CSS__*/</style>
+</head>
+<body>
+  <div class="app">
+    <header class="hero">
+      <div class="hero-inner">
+        <div class="hero-top">
+          <div class="brand">
+            <span class="brand-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+            </span>
+            <div>
+              <h1>掘进周报生成工具</h1>
+              <p class="subtitle">上传一周日清日结 Word，一键汇总出 Excel 周报表</p>
+            </div>
+          </div>
+          <span class="privacy-badge" title="全部解析与生成均在当前设备浏览器内完成，不上传任何服务器">
+            <span class="dot"></span>纯本地运算
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- WeChat browser tip (auto-shown only inside WeChat) -->
+      <div id="wechat-tip" class="banner banner-info hidden">
+        <div class="banner-body">
+          <strong>微信内置浏览器提示：</strong>支持直接预览计算结果；如果点击下载 Excel 无反应，点右上角 <strong>⋯</strong> 选择「在浏览器打开」即可一键保存或转发。
+        </div>
+        <button id="btn-close-wechat-tip" class="icon-close" type="button" aria-label="关闭提示">×</button>
+      </div>
+
+      <!-- Step 1: Upload daily reports -->
+      <section class="card">
+        <div class="card-header">
+          <div class="step-title">
+            <span class="step-num">1</span>
+            <h2>上传一周日清日结</h2>
+          </div>
+          <button id="btn-clear-files" class="text-btn danger hidden" type="button">清空已传</button>
+        </div>
+
+        <div id="drop-zone" class="drop-zone">
+          <input id="input-docx" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple class="sr-only" />
+          <input id="input-excel" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple class="sr-only" />
+          <input id="input-any" type="file" accept=".docx,.xlsx,.xlsm,.json" multiple class="sr-only" />
+
+          <div class="drop-icon" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <p class="drop-title">选择本周 7 天（周五~周四）日报 Word</p>
+          <p class="drop-hint">支持多选或分批追加，也可顺带选上周四日报作对账基准；拖放文件同样支持</p>
+
+          <div class="upload-actions">
+            <button id="btn-pick-docx" class="btn btn-primary" type="button">
+              <span>+ 选择日报 Word (.docx)</span>
+            </button>
+            <button id="btn-pick-excel" class="btn btn-secondary" type="button">
+              <span>+ 缺日单矿 Excel 补录（可选）</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Uploaded Word list -->
+        <div id="daily-list-wrap" class="file-section hidden">
+          <div class="sub-header">
+            <span>已识别日报 Word（<strong id="daily-count">0</strong> 份）</span>
+            <span class="sub-tip">跨年/年份偏差可在下方调整</span>
+          </div>
+          <div id="daily-chips" class="chip-list"></div>
+        </div>
+
+        <!-- Uploaded Supplement Excel list -->
+        <div id="excel-list-wrap" class="file-section hidden">
+          <div class="sub-header">
+            <span>缺日补录 Excel（<strong id="excel-count">0</strong> 份）</span>
+            <span class="sub-tip">自动跳过图片，秒速解析</span>
+          </div>
+          <div id="excel-chips" class="chip-list"></div>
+        </div>
+
+        <!-- Parse errors -->
+        <div id="upload-errors" class="alert-list hidden"></div>
+      </section>
+
+      <!-- Step 2: Week window & 7-day calendar strip -->
+      <section id="week-card" class="card hidden">
+        <div class="card-header">
+          <div class="step-title">
+            <span class="step-num">2</span>
+            <h2>确认周报周（上周五 ~ 本周四）</h2>
+          </div>
+        </div>
+
+        <div class="week-controls">
+          <label class="field">
+            <span class="field-label">汇总周次</span>
+            <select id="week-select" class="select"></select>
+          </label>
+          <label class="field field-sm">
+            <span class="field-label">自定义周四末日</span>
+            <input id="week-end-input" type="date" class="input" />
+          </label>
+          <label class="field field-xs">
+            <span class="field-label">年份</span>
+            <input id="year-input" type="number" min="2020" max="2099" placeholder="自动" class="input" />
+          </label>
+        </div>
+
+        <div id="calendar-strip" class="calendar-strip"></div>
+        <div id="week-meta" class="week-meta"></div>
+
+        <div class="generate-bar">
+          <button id="btn-generate" class="btn btn-accent btn-lg" type="button">
+            生成掘进周报
+          </button>
+        </div>
+      </section>
+
+      <!-- Step 3: Output preview & download -->
+      <section id="result-card" class="card hidden">
+        <div class="card-header">
+          <div class="step-title">
+            <span class="step-num">3</span>
+            <h2>周报结果与下载</h2>
+          </div>
+          <span id="result-filename" class="filename-pill"></span>
+        </div>
+
+        <div class="download-actions">
+          <button id="btn-download" class="btn btn-success btn-lg" type="button">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>下载掘进周报表 (.xlsx)</span>
+          </button>
+          <button id="btn-share" class="btn btn-secondary btn-lg hidden" type="button">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>转发 / 分享文件</span>
+          </button>
+        </div>
+
+        <!-- Audit & reconciliation summary -->
+        <div id="audit-box" class="audit-box"></div>
+
+        <!-- Rendered preview tables -->
+        <div id="preview-tables" class="preview-tables"></div>
+      </section>
+
+      <!-- Collapsible Local Config Card (100% sanitized, stored only in localStorage) -->
+      <section class="card config-card">
+        <details id="cfg-details">
+          <summary class="cfg-summary">
+            <div class="cfg-summary-left">
+              <span class="cfg-icon">⚙</span>
+              <div>
+                <div class="cfg-title">矿区与补录配置（可选 · 仅存本机）</div>
+                <div id="cfg-status" class="cfg-status">未导入配置：自动按日报中的金矿生成「各矿小计 + 公司合计」</div>
+              </div>
+            </div>
+            <span class="cfg-caret">展开</span>
+          </summary>
+
+          <div class="cfg-body">
+            <p class="cfg-desc">
+              本网页<strong>完全脱敏</strong>，不内置任何矿区、金矿或工程名称。你可以不配置直接使用，或把电脑上的 <code>配置.json</code> 导入一次（仅保存在当前手机浏览器本地，后续无需重复导入），即可自动生成「矿区合计」及精确匹配缺日单矿 Excel。
+            </p>
+
+            <input id="input-cfg" type="file" accept=".json,application/json" class="sr-only" />
+            <div class="cfg-actions">
+              <button id="btn-import-cfg" class="btn btn-secondary btn-sm" type="button">导入 配置.json</button>
+              <button id="btn-export-cfg" class="btn btn-secondary btn-sm" type="button">导出当前配置</button>
+              <button id="btn-reset-cfg" class="btn btn-ghost danger btn-sm" type="button">清空本地配置</button>
+            </div>
+
+            <!-- Visual Region Editor for mobile -->
+            <div class="region-editor">
+              <div class="sub-header">
+                <span>矿区分组设置（用于生成「XX矿区合计」）</span>
+                <button id="btn-add-region" class="text-btn" type="button">+ 添加矿区</button>
+              </div>
+              <div id="region-list" class="region-list"></div>
+              <p id="region-empty" class="empty-hint">暂未设置矿区分组（将直接输出各矿小计与公司合计）。导入 <code>配置.json</code> 或点上方「+ 添加矿区」即可配置。</p>
+            </div>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>规则：上周五~本周四（7天） · 26日自动换期拆表 · 公式与缓存值同步写入（手机端直接可见数字）</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script>/*__INLINE_JS__*/</script>
+</body>
+</html>
